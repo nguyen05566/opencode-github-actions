@@ -1,20 +1,18 @@
-# opencode-github-actions
+# linux-on-github
 
-Repo mẫu cài [OpenCode CLI](https://opencode.ai) trong GitHub Actions.
+Repo mẫu chạy Linux trên GitHub Actions.
 
 ## Nội dung
 
 | File | Mục đích |
 | --- | --- |
-| `.github/workflows/opencode.yml` | Workflow thủ công (Actions → `opencode` → *Run workflow*): cài CLI bằng `curl -fsSL https://opencode.ai/install \| bash`, sau đó kiểm tra `opencode --version` và `opencode auth list` |
+| `.github/workflows/linux.yml` | Chạy thủ công (Actions → `linux` → *Run workflow*): hiển thị thông tin runner Ubuntu (`uname`, `/etc/os-release`, CPU, RAM, ổ đĩa) và chạy lệnh bạn nhập vào ô `command` |
 
-## API key nhập ở đâu?
+## Cách dùng
 
-Key **không** khai báo trong file YAML. Khi mở OpenCode (TUI: gõ `opencode` trong terminal), bạn nhập key ngay trong OpenCode:
-
-```bash
-opencode auth login   # chọn provider và dán API key
-opencode auth list    # xem các provider đã đăng nhập
-```
-
-Lưu ý: TUI cần terminal tương tác nên **không mở được trong GitHub Actions runner** (không có TTY). Workflow này chỉ cài đặt CLI; muốn dùng TUI và nhập key tương tác thì chạy OpenCode trên máy của bạn, trong Colab VM, hoặc trong GitHub Codespaces.
+1. Vào tab **Actions** → chọn workflow **linux** → **Run workflow**.
+2. Ô `command` để trống nếu chỉ muốn xem thông tin máy Linux; hoặc nhập lệnh bất kỳ, ví dụ:
+   ```
+   python3 --version && pip list | head
+   ```
+3. Xem kết quả trong log của job.

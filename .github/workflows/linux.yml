@@ -1,0 +1,28 @@
+name: linux
+
+# Chạy Linux trên GitHub Actions: hiển thị thông tin runner Ubuntu
+# và (tuỳ chọn) chạy một lệnh bất kỳ.
+# Dùng: Actions -> linux -> Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: Lệnh cần chạy trên runner (để trống chỉ hiển thị thông tin)
+        required: false
+        default: ""
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hiển thị thông tin hệ thống
+        run: |
+          uname -a
+          cat /etc/os-release
+          echo "CPU: $(nproc) cores"
+          free -h
+          df -h /
+
+      - name: Chạy lệnh được nhập
+        if: inputs.command != ''
+        run: bash -c "${{ inputs.command }}"
