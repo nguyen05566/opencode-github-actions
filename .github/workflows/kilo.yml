@@ -1,39 +1,18 @@
 name: kilo
 
-# Giao diện chat Kilo trên GitHub: comment "/kilo ..." hoặc "/kc ..."
-# trong issue / PR để agent xử lý (dùng GITHUB_TOKEN, không cần cài app).
+# Chỉ cài Kilo CLI trên runner GitHub Actions (không cần API key).
+# Chạy thủ công: Actions -> kilo -> Run workflow.
 on:
-  issue_comment:
-    types: [created]
-  pull_request_review_comment:
-    types: [created]
+  workflow_dispatch:
 
 jobs:
-  kilo:
-    if: |
-      contains(github.event.comment.body, ' /kc') ||
-      startsWith(github.event.comment.body, '/kc') ||
-      contains(github.event.comment.body, ' /kilo') ||
-      startsWith(github.event.comment.body, '/kilo')
+  install:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-      issues: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Cấu hình git user
+      - name: Cài Kilo CLI
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          curl -fsSL https://kilo.ai/cli/install | bash
+          echo "$HOME/.kilo/bin" >> "$GITHUB_PATH"
 
-      - name: Run Kilo
-        uses: Kilo-Org/kilocode/github@latest
-        with:
-          model: opencode/claude-sonnet-5-5
-          use_github_token: true
-        env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Kiểm tra cài đặt
+        run: kilo --version
