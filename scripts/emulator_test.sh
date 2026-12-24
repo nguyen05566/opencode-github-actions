@@ -36,7 +36,7 @@ adb exec-out screencap -p > artifacts/01_login.png
 
 type_slow() { local str="$1" d="$2" i c; for ((i=0;i<${#str};i++)); do c="${str:$i:1}"; adb shell input text "$c"; sleep "$d"; done; }
 
-hide_ime() { adb shell input keyevent 111 >/dev/null 2>&1 || true; sleep 1; }
+hide_ime() { adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; }
 
 screen_state() {
   adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
@@ -51,18 +51,18 @@ on_login_screen() {
 do_login() {
   echo "== login attempt $1 =="
   # 1) Neu app da nho tai khoan (Remember me) thi chi can bam Login
-  adb shell input tap 540 1105; sleep 18
+  adb shell input tap 540 1145; sleep 18
   adb exec-out screencap -p > "artifacts/login_try_${1}_a.png"
   on_login_screen || { echo "login ok (remembered)"; return 0; }
 
   # 2) Nhap tay: tap field -> go cham tung ky tu (giong lan login thanh cong)
-  adb shell input tap 540 775; sleep 3
-  type_slow "$GVH_USER_VAL" 0.5; sleep 2
-  adb shell input tap 540 925; sleep 3
-  type_slow "$GVH_PASS_VAL" 0.45; sleep 2
+  adb shell input tap 540 750; sleep 3
+  type_slow "$GVH_USER_VAL" 0.5; sleep 1; hide_ime
+  adb shell input tap 540 985; sleep 3
+  type_slow "$GVH_PASS_VAL" 0.45; sleep 1; hide_ime
   adb exec-out screencap -p > "artifacts/login_typed_$1.png"
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell input tap 540 1105; sleep 18
+  adb shell input tap 540 1145; sleep 18
   adb exec-out screencap -p > "artifacts/login_after_$1.png"
   adb shell pidof net.vh2017 > artifacts/pid_after_$1.txt 2>&1 || true
   adb logcat -b crash -d -v time > "artifacts/crash_$1.txt" 2>&1 || true
