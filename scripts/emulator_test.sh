@@ -31,7 +31,7 @@ rc=$?; cat artifacts/install.log
 
 launch_app() {
   adb shell am start -W -n net.vh2017/com.ftl.game.android.AndroidLauncher >/dev/null 2>&1 || true
-  sleep 25
+  sleep 15
 }
 
 shot() { adb exec-out screencap -p > "$1"; }
@@ -65,7 +65,7 @@ recover() {
     if [ -n "$c" ] && [ "$c" != "ERR" ]; then
       set -- $c
       log "dang o lobby -> mo Caro ($1,$2)"
-      tap "$1" "$2"; sleep 10
+      tap "$1" "$2"; sleep 6
       continue
     fi
     c=$(python3 scripts/ui_find.py zone_create artifacts/recover.png 2>/dev/null)
@@ -150,7 +150,7 @@ while [ $SECONDS -lt $DEADLINE ]; do
     continue
   fi
 
-  sleep 10
+  sleep 5
 done
 
 log "HET GIO: van=$games ban=$tables"
