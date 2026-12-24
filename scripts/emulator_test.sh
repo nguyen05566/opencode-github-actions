@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Emulator test cho APK da patch: showCreationForm -> tu tao ban betId=7 (4000 xu)
-# Toa do UI duoc do tu screenshot (scripts/ui_find.py), khong hardcode.
+# Emulator bot: APK da mod (auto-login + tu tao ban betId=7 = 4000 xu).
+# Cho: 5 van / 1 ban -> tao ban moi. Chay toi khi het gio (workflow 4h).
 set -uo pipefail
 mkdir -p artifacts
 echo "== emulator_test start $(date -u) =="
 
 GVH_USER_VAL="${GVH_EMU_USER:-${GVH_USER:-hoahoa}}"
 GVH_PASS_VAL="${GVH_EMU_PASS:-${GVH_PASS:-nhat123456}}"
-TAP_CREATE="${TAP_CREATE:-}"     # "x,y": nut Tao ban trong zone (neu biet)
+export GVH_EMU_USER="$GVH_USER_VAL" GVH_EMU_PASS="$GVH_PASS_VAL"
+RUN_SECONDS="${RUN_SECONDS:-13800}"      # ~3h50m, workflow timeout 4h
+GAMES_PER_TABLE="${GAMES_PER_TABLE:-5}"
 
 adb wait-for-device || { echo "ERROR: device not reachable"; exit 1; }
 adb root >/dev/null 2>&1 || true
@@ -33,103 +35,133 @@ adb shell am start -W -n net.vh2017/com.ftl.game.android.AndroidLauncher > artif
 sleep 25
 
 shot() { adb exec-out screencap -p > "$1"; }
-hide_ime() { adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; }
 tap() { adb shell input tap "$1" "$2"; }
+hide_ime() { adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; }
 
-# Tat overlay he thong "Viewing full screen / GOT IT" neu co
 dismiss_overlay() {
   local png="$1"
   if python3 scripts/has_overlay.py "$png" 2>/dev/null; then
-    echo "co overlay he thong -> bam GOT IT"
+    echo "  overlay he thong -> GOT IT"
     tap 760 465; sleep 2
-    python3 scripts/has_overlay.py "$png" >/dev/null 2>&1 && { tap 760 465; sleep 2; }
   fi
 }
 
-type_slow() { local s="$1" d="$2" i c; for ((i=0;i<${#s};i++)); do c="${s:$i:1}"; adb shell input text "$c"; sleep "$d"; done; }
+log() { echo "$(date -u +%H:%M:%S) $*" | tee -a artifacts/run.log; }
 
-zone_of_caro() { python3 scripts/ui_find.py caro "$1" 2>/dev/null; }
-
-do_login() {
-  local n="$1" coords ux uy px py lx ly typed
-  shot "artifacts/login_$n.png"
-  dismiss_overlay "artifacts/login_$n.png"; shot "artifacts/login_$n.png"
-  coords=$(python3 scripts/ui_find.py login "artifacts/login_$n.png" 2>/dev/null)
-  if [ -z "$coords" ] || [ "$coords" = "ERR" ]; then echo "khong thay form login (co the da dang nhap)"; return 2; fi
-  set -- $coords; ux=$1; uy=$2; px=$3; py=$4; lx=$5; ly=$6
-  echo "login form: user=($ux,$uy) pass=($px,$py) login=($lx,$ly)"
-
-  tap "$ux" "$uy"; sleep 3
-  for i in $(seq 1 18); do adb shell input keyevent 67; done
-  type_slow "$GVH_USER_VAL" 0.35; sleep 1; hide_ime
-  shot "artifacts/login_${n}_user.png"
-
-  tap "$px" "$py"; sleep 3
-  for i in $(seq 1 18); do adb shell input keyevent 67; done
-  type_slow "$GVH_PASS_VAL" 0.3; sleep 1; hide_ime
-  shot "artifacts/login_${n}_filled.png"
-
-  typed=$(python3 scripts/ui_find.py typed "artifacts/login_${n}_filled.png" 2>/dev/null)
-  echo "typed=$typed"
-
-  tap "$lx" "$ly"; sleep 18
-  shot "artifacts/login_${n}_after.png"
-  echo "pid=$(adb shell pidof net.vh2017 2>/dev/null | tr -d '\r')"
-  return 0
-}
-
-echo "== cho auto-login (APK da nhung tai khoan + tu bam Login) =="
-lobby=0; CZ=""
-for i in $(seq 1 15); do
+# --- cho lobby (auto-login trong APK) ---
+lobby=0; CARO=""
+for i in $(seq 1 18); do
   shot artifacts/now.png
   dismiss_overlay artifacts/now.png; shot artifacts/now.png
-  if CZ=$(zone_of_caro artifacts/now.png); then lobby=1; echo "lobby OK (i=$i) caro=$CZ"; break; fi
-  echo "chua thay lobby (i=$i) $(date -u +%H:%M:%S)"; sleep 10
+  if CARO=$(python3 scripts/ui_find.py caro artifacts/now.png 2>/dev/null); then lobby=1; break; fi
+  log "cho lobby ($i)"; sleep 10
 done
-if [ "$lobby" = "0" ]; then
-  echo "ERROR: khong vao duoc lobby (auto-login that bai)"
-  cp artifacts/now.png artifacts/error_no_lobby.png
-  exit 1
-fi
-shot artifacts/02_lobby.png
+if [ "$lobby" = "0" ]; then echo "ERROR: khong vao duoc lobby"; cp artifacts/now.png artifacts/error_no_lobby.png; exit 1; fi
+log "lobby OK, caro=$CARO"
 
-echo "== open Caro zone =="
-adb logcat -c >/dev/null 2>&1 || true
-set -- $CZ; echo "tap Caro ($1,$2)"; tap "$1" "$2"; sleep 10
-shot artifacts/03_caro_zone.png
+# --- mo zone Caro ---
+set -- $CARO; tap "$1" "$2"; sleep 10
+shot artifacts/zone.png
+dismiss_overlay artifacts/zone.png
 
-if [ -z "$TAP_CREATE" ]; then
-  TAP_CREATE=$(python3 scripts/ui_find.py zone_create artifacts/03_caro_zone.png 2>/dev/null)
-  echo "tu do duoc nut Create table: $TAP_CREATE"
-fi
-if [ -z "$TAP_CREATE" ] || [ "$TAP_CREATE" = "ERR" ]; then
-  echo "ERROR: khong thay nut Create table trong zone"
-  exit 1
-fi
-
-echo "== tap Tao ban ($TAP_CREATE) -> APK auto betId=7 (4000 xu) =="
-set -- ${TAP_CREATE/,/ }
-tap "$1" "$2"; sleep 8
-shot artifacts/04_after_create.png
-
-started=0
-for i in $(seq 1 60); do
-  if adb logcat -d -v time 2>/dev/null | grep -q 'START_MATCH'; then started=1; break; fi
-  echo "$(date -u +%H:%M:%S) waiting START_MATCH ($i)"; sleep 5
-done
-echo "started=$started"
-shot artifacts/05_after_wait.png
-
-if [ "$started" = "1" ]; then
-  for i in $(seq 1 60); do
-    sleep 10
-    if adb logcat -d -v time 2>/dev/null | grep -qE 'GAMEOVER|GAME_OVER|GAME_END'; then break; fi
+# --- tao ban: do nut "Create table" va bam ---
+create_table() {
+  local n="$1" i cz
+  for i in 1 2 3 4 5 6; do
+    shot artifacts/create_try${n}_$i.png
+    cz=$(python3 scripts/ui_find.py zone_create artifacts/create_try${n}_$i.png 2>/dev/null)
+    if [ -n "$cz" ] && [ "$cz" != "ERR" ]; then
+      set -- $cz
+      log "create_table#$n: bam Create table ($1,$2)"
+      tap "$1" "$2"; sleep 6
+      return 0
+    fi
+    # chua o zone -> bam back arrow goc tren trai / BACK
+    log "  chua thay nut Create table (i=$i) -> back"
+    tap 110 120; sleep 2
+    adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
   done
-  shot artifacts/06_game_end.png
-fi
+  return 1
+}
 
-adb logcat -d -v time > artifacts/logcat.txt 2>&1 || true
-{ echo "-- embryo --"; adb shell 'cat /storage/emulated/0/Android/media/net.vh2017/embryo_debug.log 2>&1; echo ---; cat /storage/emulated/0/Android/media/net.vh2017/embryo_stderr.log 2>&1'; } > artifacts/embryo_logs.txt 2>&1 || true
+# --- dong dialog ket qua van (Share/Cancel) ---
+dismiss_result() {
+  local png="$1" c
+  c=$(python3 scripts/ui_find.py dialog_cancel "$png" 2>/dev/null)
+  if [ -n "$c" ] && [ "$c" != "ERR" ]; then
+    set -- $c
+    log "  dong dialog ket qua (Cancel $1,$2)"
+    tap "$1" "$2"; sleep 2
+    return 0
+  fi
+  hide_ime
+  return 1
+}
+
+DEADLINE=$((SECONDS + RUN_SECONDS))
+games=0; tables=0; in_table=0
+adb logcat -c >/dev/null 2>&1 || true
+
+while [ $SECONDS -lt $DEADLINE ]; do
+  if [ "$in_table" = "0" ]; then
+    tables=$((tables+1))
+    if ! create_table "$tables"; then
+      log "khong tao duoc ban #$tables -> ve lobby thu lai"
+      adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
+      shot artifacts/fail_create.png
+      sleep 10
+      continue
+    fi
+    in_table=1
+    adb logcat -c >/dev/null 2>&1 || true
+  fi
+
+  # cho START_MATCH (toi da 120s)
+  st=0
+  for i in $(seq 1 24); do
+    if adb logcat -d -v time 2>/dev/null | grep -q 'START_MATCH'; then st=1; break; fi
+    sleep 5
+  done
+  if [ "$st" = "0" ]; then
+    log "khong co doi thu (120s) -> tao ban moi"
+    in_table=0
+    continue
+  fi
+  log "match bat dau (table #$tables, van #$((games+1)))"
+  shot "artifacts/match_${tables}_$((games+1)).png"
+
+  # cho het van (toi da 8 phut)
+  ge=0
+  for i in $(seq 1 48); do
+    if adb logcat -d -v time 2>/dev/null | grep -q 'GAMEOVER'; then ge=1; break; fi
+    sleep 10
+  done
+  if [ "$ge" = "0" ]; then
+    log "van khong ket thuc trong 8 phut -> tao ban moi"
+    in_table=0
+    adb logcat -c >/dev/null 2>&1 || true
+    continue
+  fi
+
+  games=$((games+1))
+  log "van #$games ket thuc"
+  sleep 3
+  shot "artifacts/end_${games}.png"
+  dismiss_result "artifacts/end_${games}.png"
+
+  # du 5 van -> tao ban moi
+  if [ $((games % GAMES_PER_TABLE)) -eq 0 ]; then
+    log "du $GAMES_PER_TABLE van -> tao ban moi"
+    in_table=0
+    sleep 5
+  fi
+  adb logcat -c >/dev/null 2>&1 || true
+done
+
+log "HET GIO: tong van=$games, ban=$tables"
+shot artifacts/final.png
+adb logcat -d -v time > artifacts/logcat_final.txt 2>&1 || true
+{ echo "-- embryo --"; adb shell 'cat /storage/emulated/0/Android/media/net.vh2017/embryo_debug.log 2>&1; echo ---; cat /storage/emulated/0/Android/media/net.vh2017/embryo_stderr.log 2>&1' | tail -2000; } > artifacts/embryo_logs.txt 2>&1 || true
 echo "== emulator_test done =="
-[ "$started" = "1" ] || { echo "ERROR: no match started"; exit 1; }
+[ "$games" -ge 1 ] || { echo "ERROR: khong danh duoc van nao"; exit 1; }
 exit 0
