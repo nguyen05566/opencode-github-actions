@@ -189,30 +189,12 @@ while [ $SECONDS -lt $deadline ] && [ $started = 0 ]; do
       ;;
   esac
 lobby_waits=$((lobby_waits+1))
-wait_s=15
-if [ "$lobby_waits" = "1" ]; then wait_s=15; fi
-  log_mm "in lobby, wait ${wait_s}s for invite"
-  waited=0
-  changed=0
-  while [ "$waited" -lt "$wait_s" ]; do
-    sleep 2
-    waited=$((waited+2))
-    if match_started; then started=1; changed=1; break; fi
-    st2=$(screen_state)
-    case "$st2" in
-      *board=1*|*invite=1*|*ok=1*)
-        log_mm "lobby wait saw state=$st2"
-        changed=1
-        break
-        ;;
-    esac
-  done
-  if [ "$started" = "1" ]; then break; fi
-  if [ "$changed" = "1" ]; then continue; fi
-  log_mm "no invite after ${wait_s}s, tap Quick play"
-  adb shell input tap 796 515
-  sleep 4
-  adb exec-out screencap -p > "artifacts/mm_attempt${iter}.png"
+# Create table / quick play immediately, don't wait for invites
+log_mm "tap Quick play / create table"
+adb shell input tap 796 515
+sleep 4
+adb exec-out screencap -p > "artifacts/mm_attempt${iter}.png"
+continue
 done
 log_mm "game_started=$started after $iter iters"
 if [ "$started" = "1" ]; then
