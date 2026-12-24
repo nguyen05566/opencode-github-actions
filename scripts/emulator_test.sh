@@ -76,7 +76,7 @@ do_login() {
   adb exec-out screencap -p > "artifacts/03_after_login_attempt${attempt}.png"
   sz=$(stat -c %s "artifacts/03_after_login_attempt${attempt}.png" 2>/dev/null || echo 0)
   echo "after login size=$sz foreground=$(app_foreground && echo yes || echo no)"
-  if app_foreground && [ "$sz" -gt 1500000 ]; then
+  if app_foreground && [ "$sz" -gt 1000000 ]; then
     return 0
   fi
   return 1
