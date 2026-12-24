@@ -61,8 +61,12 @@ sleep 2
 adb exec-out screencap -p > artifacts/03_typed_pass.png
 # Login button
 adb shell input tap 500 1190
-sleep 15
+sleep 12
 adb exec-out screencap -p > artifacts/04_after_login.png
+# Close Lucky wheel popup via top-left back button
+adb shell input tap 75 216
+sleep 4
+adb exec-out screencap -p > artifacts/05_lobby.png
 sleep 1
 adb logcat -d -v time > artifacts/logcat_login.txt 2>&1 || true
 {
