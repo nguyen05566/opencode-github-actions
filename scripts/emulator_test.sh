@@ -99,8 +99,12 @@ set -- $CZ; echo "tap Caro ($1,$2)"; tap "$1" "$2"; sleep 10
 shot artifacts/03_caro_zone.png
 
 if [ -z "$TAP_CREATE" ]; then
-  echo "TAP_CREATE chua set -> chi chup zone roi dung"
-  exit 2
+  TAP_CREATE=$(python3 scripts/ui_find.py zone_create artifacts/03_caro_zone.png 2>/dev/null)
+  echo "tu do duoc nut Create table: $TAP_CREATE"
+fi
+if [ -z "$TAP_CREATE" ] || [ "$TAP_CREATE" = "ERR" ]; then
+  echo "ERROR: khong thay nut Create table trong zone"
+  exit 1
 fi
 
 echo "== tap Tao ban ($TAP_CREATE) -> APK auto betId=7 (4000 xu) =="

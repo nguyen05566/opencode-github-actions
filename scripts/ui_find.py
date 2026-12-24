@@ -78,6 +78,31 @@ def find_caro(im):
     return (540, (lab[0] + lab[1]) // 2 + 20)
 
 
+def find_zone_create(im):
+    """Nhan 'Create table' o cot trai zone -> tra toa do icon phia tren nhan."""
+    def white(p):
+        return p[0] > 190 and p[1] > 190 and p[2] > 190
+    rows = []
+    for y in range(500, 1000):
+        xs = [x for x in range(80, 420, 2) if white(im.getpixel((x, y)))]
+        if len(xs) > 6:
+            rows.append((y, sum(xs) // len(xs)))
+    if not rows:
+        return None
+    seg, cur = [], []
+    for y, xc in rows:
+        if cur and y - cur[-1][0] > 6:
+            seg.append(cur)
+            cur = []
+        cur.append((y, xc))
+    if cur:
+        seg.append(cur)
+    band = seg[0]
+    ys = [r[0] for r in band]
+    xs = [r[1] for r in band]
+    return (sum(xs) // len(xs), min(ys) - 90)
+
+
 def main():
     if len(sys.argv) < 3:
         print("usage: ui_find.py <login|typed|caro> <png>")
@@ -99,6 +124,13 @@ def main():
         (ux, uy), (px, py), _ = r
         print("%d %d" % (has_text(im, (ux - 300, uy - 40, ux + 300, uy + 40)),
                          has_text(im, (px - 300, py - 40, px + 300, py + 40))))
+        return 0
+    if cmd == "zone_create":
+        r = find_zone_create(im)
+        if not r:
+            print("ERR")
+            return 1
+        print("%d %d" % r)
         return 0
     if cmd == "caro":
         r = find_caro(im)
