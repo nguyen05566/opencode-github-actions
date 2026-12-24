@@ -188,9 +188,9 @@ while [ $SECONDS -lt $deadline ] && [ $started = 0 ]; do
       continue
       ;;
   esac
-  lobby_waits=$((lobby_waits+1))
-  wait_s=40
-  if [ "$lobby_waits" = "1" ]; then wait_s=110; fi
+lobby_waits=$((lobby_waits+1))
+wait_s=15
+if [ "$lobby_waits" = "1" ]; then wait_s=15; fi
   log_mm "in lobby, wait ${wait_s}s for invite"
   waited=0
   changed=0
