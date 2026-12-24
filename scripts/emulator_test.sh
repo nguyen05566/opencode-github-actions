@@ -230,7 +230,7 @@ if [ "$started" = "1" ]; then
   log_mm "play start: RECV_MOVE=$base_moves bot_moves=$base_bot play_sent=$base_play gameover=$base_gameover ready=$base_ready starts=$base_start"
   play_start=$SECONDS
   piter=0
-  play_deadline=$((SECONDS + 600))
+  play_deadline=$((SECONDS + 3600))
   while [ $SECONDS -lt $play_deadline ]; do
     sleep 8
     piter=$((piter + 1))
@@ -246,10 +246,12 @@ if [ "$started" = "1" ]; then
     log_mm "play t=$piter elapsed=$((SECONDS - play_start))s RECV_MOVE=$cur_moves bot=$cur_bot neg=$cur_neg eof=$cur_eof gameover=$cur_go start=$cur_start ready=$cur_ready"
     if [ "$cur_go" -gt "$base_gameover" ]; then
       end_detected=1
-      log_mm "GAMEOVER detected at t=$piter elapsed=$((SECONDS - play_start))s"
-      sleep 3
-      adb exec-out screencap -p > artifacts/play_gameover.png
-      break
+      log_mm "GAMEOVER detected at t=$piter elapsed=$((SECONDS - play_start))s - rematching"
+      base_gameover=$cur_go
+      base_moves=$cur_moves
+      base_bot=$cur_bot
+      sleep 5
+      adb exec-out screencap -p > "artifacts/play_gameover_${piter}.png"
     fi
   done
   log_mm "play observation done detected_gameover=$end_detected captures=$piter elapsed=$((SECONDS - play_start))s"
