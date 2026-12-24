@@ -99,6 +99,10 @@ echo "== close lucky wheel and capture lobby =="
 adb shell input tap 75 216
 sleep 5
 adb exec-out screencap -p > artifacts/04_lobby.png
+# Open Caro zone (row 3, middle column icon on 1080x2340)
+adb shell input tap 531 1594
+sleep 8
+adb exec-out screencap -p > artifacts/05_caro.png
 adb logcat -d -v time > artifacts/logcat_lobby.txt 2>&1 || true
 {
   echo "-- logcat EmbryoX86/AUTOBOT/AutoPlay --"
