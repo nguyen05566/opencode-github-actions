@@ -103,6 +103,29 @@ def find_zone_create(im):
     return (sum(xs) // len(xs), min(ys) - 90)
 
 
+def find_reconnect(im):
+    """Tim nut Reconnect (mau do) o giua man hinh -> tra toa do."""
+    def red(p):
+        r, g, b = p
+        return r > 160 and g < 110 and b < 110 and r - g > 60 and r - b > 60
+    rows = []
+    for y in range(800, 1600):
+        xs = [x for x in range(300, 780, 3) if red(im.getpixel((x, y)))]
+        if len(xs) > 8:
+            rows.append(y)
+    if not rows:
+        return None
+    segs = groups(rows, 6)
+    band = segs[0]
+    cy = (band[0] + band[1]) // 2
+    # tim x trung tam cua band
+    xs = [x for x in range(300, 780, 2) if red(im.getpixel((x, cy)))]
+    if not xs:
+        return None
+    cx = sum(xs) // len(xs)
+    return (cx, cy)
+
+
 def main():
     if len(sys.argv) < 3:
         print("usage: ui_find.py <login|typed|caro> <png>")
@@ -134,6 +157,13 @@ def main():
         return 0
     if cmd == "caro":
         r = find_caro(im)
+        if not r:
+            print("ERR")
+            return 1
+        print("%d %d" % r)
+        return 0
+    if cmd == "reconnect":
+        r = find_reconnect(im)
         if not r:
             print("ERR")
             return 1

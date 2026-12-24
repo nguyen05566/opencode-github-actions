@@ -137,7 +137,7 @@ while [ $SECONDS -lt $DEADLINE ]; do
   shot artifacts/probe.png
   dismiss_overlay artifacts/probe.png
   c=$(python3 scripts/ui_find.py reconnect artifacts/probe.png 2>/dev/null)
-  if [ -n "$c" ] && [ "$c" != "ERR" ]; then
+  if [ -n "$c" ] && [ "$c" != "ERR" ] && [ "$c" != "unknown cmd" ]; then
     reconnect_count=$((reconnect_count+1))
     if [ $reconnect_count -le 3 ]; then
       set -- $c; log "mat ket noi -> Reconnect ($1,$2) lan $reconnect_count/3"; tap "$1" "$2"; sleep 12; continue
