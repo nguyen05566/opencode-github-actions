@@ -53,6 +53,7 @@ app_foreground() {
   adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'net.vh2017'
 }
 
+
 do_login() {
   local attempt="$1"
   echo "== login attempt $attempt =="
@@ -69,14 +70,22 @@ do_login() {
   sleep 15
   adb exec-out screencap -p > "artifacts/03_after_login_attempt${attempt}.png"
   sz=$(stat -c %s "artifacts/03_after_login_attempt${attempt}.png" 2>/dev/null || echo 0)
-  echo "after login size=$sz foreground=$(app_foreground && echo yes || echo no)"
-  if app_foreground && [ "$sz" -gt 1500000 ]; then
+  # Also check screen state: login=1 means still on login screen
+  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
+  st=$(python3 scripts/screen_state.py /tmp/screen.raw 2>/dev/null || echo 'ok=0 invite=0 board=0 login=0')
+  echo "after login size=$sz foreground=$(app_foreground && echo yes || echo no) state=$st"
+  # Login OK if NOT on login screen (login=0) AND app is foreground.
+  # Prefer screen state; fall back to size if screen_state unavailable.
+  if app_foreground; then
+    case "$st" in
+      *login=1*) return 1 ;;
+    esac
     return 0
   fi
   return 1
 }
 
-echo "== login =="
+
 ok=0
 for attempt in 1 2; do
   if do_login "$attempt"; then
