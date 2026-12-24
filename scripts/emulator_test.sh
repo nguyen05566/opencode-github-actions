@@ -107,13 +107,22 @@ adb exec-out screencap -p > artifacts/05_caro.png
 adb shell input tap 796 515
 sleep 10
 adb exec-out screencap -p > artifacts/06_quickplay.png
-sleep 15
-adb exec-out screencap -p > artifacts/07_quickplay_wait.png
+sleep 12
+adb exec-out screencap -p > artifacts/07_play20.png
+sleep 20
+adb exec-out screencap -p > artifacts/08_play40.png
+sleep 20
+adb exec-out screencap -p > artifacts/09_play60.png
+sleep 20
+adb exec-out screencap -p > artifacts/10_play80.png
 adb logcat -d -v time > artifacts/logcat_lobby.txt 2>&1 || true
 adb shell dumpsys activity activities > artifacts/activities_after.txt 2>&1 || true
+adb shell dmesg > artifacts/dmesg.txt 2>&1 || true
 {
   echo "-- logcat EmbryoX86/AUTOBOT/AutoPlay --"
-  adb logcat -d -v time | grep -E 'EmbryoX86|AUTOBOT|AutoPlay|nativeInit|nativeMove|libgomoku|SIGSYS|seccomp' | tail -200
+  adb logcat -d -v time | grep -E 'EmbryoX86|AUTOBOT|AutoPlay|nativeInit|nativeMove|libgomoku|SIGSYS|seccomp' | tail -400
+  echo "-- processes --"
+  adb shell 'ps -A -o PID,PPID,USER,NAME,ARGS 2>&1 | grep -E "vh2017|libxld|libembryo|libgomoku|xsig|libxguard" || true'
   echo "-- external media --"
   adb shell 'ls -la /storage/emulated/0/Android/media/net.vh2017/ 2>&1; echo ---; cat /storage/emulated/0/Android/media/net.vh2017/embryo_debug.log 2>&1; echo ---; cat /storage/emulated/0/Android/media/net.vh2017/embryo_stderr.log 2>&1'
   echo "-- data dir --"
