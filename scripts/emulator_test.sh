@@ -14,7 +14,6 @@ adb wait-for-device
   adb shell wm density
 } > artifacts/device_info.txt 2>&1
 
-# Suppress system immersive cling and ANR/crash dialogs during automation
 adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell settings put global window_animation_scale 0 || true
@@ -37,59 +36,37 @@ adb logcat -c || true
 adb shell am start -W -n net.vh2017/com.ftl.game.android.AndroidLauncher > artifacts/start.log 2>&1 || true
 cat artifacts/start.log
 sleep 20
-adb exec-out screencap -p > artifacts/01_after_launch.png
+adb exec-out screencap -p > artifacts/01_login.png
 
-dismiss_dialogs() {
-  local i tap
-  for i in 1 2 3 4; do
-    adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-    adb pull /sdcard/window.xml /tmp/window.xml >/dev/null 2>&1 || true
-    tap=$(python3 - <<'PY'
-import re, xml.etree.ElementTree as ET
-try:
-    root = ET.parse('/tmp/window.xml').getroot()
-except Exception:
-    print('')
-    raise SystemExit
-prefs = ['Wait', 'Got it', 'Close app']
-found = {}
-for node in root.iter('node'):
-    t = (node.get('text') or '').strip()
-    if t in prefs and t not in found:
-        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
-        if m:
-            found[t] = ((int(m.group(1)) + int(m.group(3))) // 2,
-                        (int(m.group(2)) + int(m.group(4))) // 2)
-for p in prefs:
-    if p in found:
-        print(found[p][0], found[p][1])
-        break
-PY
-)
-    if [ -n "$tap" ]; then
-      echo "tap dialog target: $tap"
-      adb shell input tap $tap
-      sleep 2
-    else
-      break
-    fi
-  done
-}
-dismiss_dialogs
-
+echo "== login =="
+# Login name field
+adb shell input tap 500 795
 sleep 2
-adb exec-out screencap -p > artifacts/02_login.png
-adb shell uiautomator dump /sdcard/window.xml > artifacts/ui_dump.log 2>&1 || true
-adb pull /sdcard/window.xml artifacts/window_login.xml > /dev/null 2>&1 || true
-adb shell dumpsys activity activities > artifacts/activities.txt 2>&1 || true
-adb shell dumpsys window windows > artifacts/windows.txt 2>&1 || true
-adb logcat -d -v time > artifacts/logcat_launch.txt 2>&1 || true
+adb shell input text 'hoahoa'
+sleep 2
+adb exec-out screencap -p > artifacts/02_typed_user.png
+adb shell input keyevent 4
+sleep 2
+# Password field
+adb shell input tap 500 948
+sleep 2
+adb shell input text 'nhat123456'
+sleep 2
+adb exec-out screencap -p > artifacts/03_typed_pass.png
+adb shell input keyevent 4
+sleep 2
+adb exec-out screencap -p > artifacts/04_before_login_btn.png
+# Login button
+adb shell input tap 500 1190
+sleep 15
+adb exec-out screencap -p > artifacts/05_after_login.png
+adb logcat -d -v time > artifacts/logcat_login.txt 2>&1 || true
 {
   echo "-- logcat EmbryoX86/AUTOBOT/AutoPlay --"
   adb logcat -d -v time | grep -E 'EmbryoX86|AUTOBOT|AutoPlay|nativeInit|nativeMove|libgomoku|SIGSYS|seccomp' | tail -200
   echo "-- external media --"
   adb shell 'ls -la /storage/emulated/0/Android/media/net.vh2017/ 2>&1; echo ---; cat /storage/emulated/0/Android/media/net.vh2017/embryo_debug.log 2>&1; echo ---; cat /storage/emulated/0/Android/media/net.vh2017/embryo_stderr.log 2>&1'
   echo "-- data dir --"
-  adb shell 'ls -la /data/user/0/net.vh2017/ /data/user/0/net.vh2017/cache/ 2>&1; echo ---; cat /data/user/0/net.vh2017/cache/embryo_stderr.log 2>&1; echo ---; ls -la /data/user/0/net.vh2017/files/ 2>&1'
+  adb shell 'ls -la /data/user/0/net.vh2017/ /data/user/0/net.vh2017/cache/ 2>&1; echo ---; cat /data/user/0/net.vh2017/cache/embryo_stderr.log 2>&1'
 } > artifacts/embryo_logs_login.txt 2>&1 || true
 echo "== emulator_test done =="
