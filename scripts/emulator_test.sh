@@ -7,7 +7,7 @@ echo "== emulator_test start $(date -u) =="
 
 GVH_USER_VAL="${GVH_EMU_USER:-${GVH_USER:-hoahoa}}"
 GVH_PASS_VAL="${GVH_EMU_PASS:-${GVH_PASS:-nhat123456}}"
-RUN_SECONDS="${RUN_SECONDS:-13800}"     # ~3h50m
+RUN_SECONDS="${RUN_SECONDS:-21600}"     # 6h
 IDLE_NEW_TABLE_SECONDS="${IDLE_NEW_TABLE_SECONDS:-600}"   # 10p khong co van moi tren ban nay -> bo ban
 TABLE_DURATION_SECONDS="${TABLE_DURATION_SECONDS:-7200}"  # 120p moi ban, sau do tao ban moi
 
