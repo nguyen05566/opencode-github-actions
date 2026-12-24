@@ -68,8 +68,13 @@ do_login() {
   adb shell input text "$GVH_PASS_VAL"; sleep 2
   hide_ime
   adb exec-out screencap -p > "artifacts/login_typed_$1.png"
+  adb logcat -c >/dev/null 2>&1 || true
   adb shell input tap 500 1190; sleep 18
   adb exec-out screencap -p > "artifacts/login_after_$1.png"
+  adb shell pidof net.vh2017 > artifacts/pid_after_$1.txt 2>&1 || true
+  adb logcat -b crash -d -v time > "artifacts/crash_$1.txt" 2>&1 || true
+  adb logcat -d -v time > "artifacts/logcat_after_$1.txt" 2>&1 || true
+  echo "pid=$(cat artifacts/pid_after_$1.txt | tr -d '\r')"
   on_login_screen && { echo "still on login screen"; return 1; }
   echo "login ok (typed)"
   return 0
