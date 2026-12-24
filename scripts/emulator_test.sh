@@ -94,25 +94,56 @@ fi
 
 adb logcat -d -v time > artifacts/logcat_login.txt 2>&1 || true
 
-echo "== close lucky wheel and capture lobby =="
-# Close Lucky wheel popup via top-left back button
-adb shell input tap 75 216
-sleep 5
+echo "== close lucky wheel (only if shown) and capture lobby =="
+screen_state() {
+  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
+  python3 scripts/screen_state.py /tmp/screen.raw 2>/dev/null || echo 'ok=0 invite=0 board=0 login=0'
+}
+# The top-left big button in the lobby logs out; only tap it when the Lucky wheel
+# popup (which covers that button) was actually shown after login.
+if adb logcat -d -v time 2>/dev/null | grep -q 'RECV SHOW_LUCKY_WHEEL'; then
+  echo "Lucky wheel shown, tap close (75,216)"
+  adb shell input tap 75 216
+  sleep 5
+else
+  echo "No Lucky wheel after login, skip tap (75,216)"
+fi
 adb exec-out screencap -p > artifacts/04_lobby.png
+st=$(screen_state)
+echo "state after lobby prep: $st"
+case "$st" in
+  *login=1*)
+    echo "on login screen, tap Login again"
+    adb shell input tap 500 1190
+    sleep 15
+    adb exec-out screencap -p > artifacts/04_lobby_relogin.png
+    st=$(screen_state)
+    echo "state after relogin: $st"
+    ;;
+esac
 # Open Caro zone (row 3, middle column icon on 1080x2340)
 adb shell input tap 531 1594
 sleep 8
 adb exec-out screencap -p > artifacts/05_caro.png
+st=$(screen_state)
+echo "state after Caro tap: $st"
+case "$st" in
+  *login=1*)
+    echo "back on login screen, relogin and open Caro again"
+    adb shell input tap 500 1190
+    sleep 15
+    adb exec-out screencap -p > artifacts/05_card_login_retry.png
+    adb shell input tap 531 1594
+    sleep 8
+    adb exec-out screencap -p > artifacts/05_caro.png
+    ;;
+esac
 # Matchmaking in Caro zone: Quick Play, accept invites, leave empty tables, wait for match
 match_started() {
   adb logcat -d -v time 2>/dev/null | grep -q 'RECV START_MATCH'
 }
 engine_seen() {
   adb logcat -d -v time 2>/dev/null | grep -qE 'EmbryoX86.*(setBoard enter|nativeInit)'
-}
-screen_state() {
-  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
-  python3 scripts/screen_state.py /tmp/screen.raw 2>/dev/null || echo 'ok=0 invite=0 board=0'
 }
 log_mm() {
   echo "$(date -u +%H:%M:%S) $*" | tee -a artifacts/matchmaking.log
