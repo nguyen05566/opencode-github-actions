@@ -51,18 +51,18 @@ on_login_screen() {
 do_login() {
   echo "== login attempt $1 =="
   # 1) Neu app da nho tai khoan (Remember me) thi chi can bam Login
-  adb shell input tap 500 1190; sleep 18
+  adb shell input tap 540 1105; sleep 18
   adb exec-out screencap -p > "artifacts/login_try_${1}_a.png"
   on_login_screen || { echo "login ok (remembered)"; return 0; }
 
   # 2) Nhap tay: tap field -> go cham tung ky tu (giong lan login thanh cong)
-  adb shell input tap 500 795; sleep 3
+  adb shell input tap 540 775; sleep 3
   type_slow "$GVH_USER_VAL" 0.5; sleep 2
-  adb shell input tap 500 948; sleep 3
+  adb shell input tap 540 925; sleep 3
   type_slow "$GVH_PASS_VAL" 0.45; sleep 2
   adb exec-out screencap -p > "artifacts/login_typed_$1.png"
   adb logcat -c >/dev/null 2>&1 || true
-  adb shell input tap 500 1190; sleep 18
+  adb shell input tap 540 1105; sleep 18
   adb exec-out screencap -p > "artifacts/login_after_$1.png"
   adb shell pidof net.vh2017 > artifacts/pid_after_$1.txt 2>&1 || true
   adb logcat -b crash -d -v time > "artifacts/crash_$1.txt" 2>&1 || true

@@ -7,7 +7,7 @@ Prints: ok=<0|1> invite=<0|1> board=<0|1> login=<0|1>
 - ok=1: green OK button of the "Message" dialog at (539,1352)
 - invite=1: green Play+Watch buttons of a match invite at (250,1534)/(540,1534)
 - board=1: beige Caro board visible at (540,1000) and (900,800)
-- login=1: orange Login button of the login screen at (500,1190)
+- login=1: orange Login button of the login screen at (540,1105)
 """
 import struct
 import sys
@@ -64,7 +64,7 @@ def main():
     ok = 1 if is_green(rgb(539, 1352)) else 0
     invite = 1 if (is_green(rgb(250, 1534)) and is_green(rgb(540, 1534))) else 0
     board = 1 if (is_beige(rgb(540, 1000)) and is_beige(rgb(900, 800))) else 0
-    login = 1 if (is_login_orange(rgb(500, 1190)) and is_login_orange(rgb(540, 1190))) else 0
+    login = 1 if (is_login_orange(rgb(420, 1105)) and is_login_orange(rgb(540, 1105)) and is_login_orange(rgb(660, 1105))) else 0
     print("ok=%d invite=%d board=%d login=%d" % (ok, invite, board, login))
 
 
