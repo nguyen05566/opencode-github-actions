@@ -97,7 +97,7 @@ create_table() {
 }
 
 DEADLINE=$((SECONDS + RUN_SECONDS))
-games=0; tables=0; at_table=0; last_match_at=0
+games=0; tables=0; at_table=0; last_match_at=0; reconnect_count=0
 adb logcat -c >/dev/null 2>&1 || true
 
 while [ $SECONDS -lt $DEADLINE ]; do
@@ -137,9 +137,16 @@ while [ $SECONDS -lt $DEADLINE ]; do
   dismiss_overlay artifacts/probe.png
   c=$(python3 scripts/ui_find.py reconnect artifacts/probe.png 2>/dev/null)
   if [ -n "$c" ] && [ "$c" != "ERR" ]; then
-    set -- $c; log "mat ket noi -> Reconnect ($1,$2)"; tap "$1" "$2"; sleep 12
-    continue
+    reconnect_count=$((reconnect_count+1))
+    if [ $reconnect_count -le 3 ]; then
+      set -- $c; log "mat ket noi -> Reconnect ($1,$2) lan $reconnect_count/3"; tap "$1" "$2"; sleep 12; continue
+    fi
+    log "Reconnect het 3 lan -> bo ban, tao ban moi"
+    reconnect_count=0
+    tap 110 120; sleep 4   # back arrow ra zone
+    at_table=0; last_match_at=$SECONDS; continue
   fi
+  reconnect_count=0
 
   # khong co ai 3 phut -> bo ban, tao ban moi
   if [ $((SECONDS - last_match_at)) -gt "$IDLE_NEW_TABLE_SECONDS" ]; then
