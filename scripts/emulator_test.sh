@@ -8,7 +8,8 @@ echo "== emulator_test start $(date -u) =="
 GVH_USER_VAL="${GVH_EMU_USER:-${GVH_USER:-hoahoa}}"
 GVH_PASS_VAL="${GVH_EMU_PASS:-${GVH_PASS:-nhat123456}}"
 RUN_SECONDS="${RUN_SECONDS:-13800}"     # ~3h50m
-IDLE_NEW_TABLE_SECONDS="${IDLE_NEW_TABLE_SECONDS:-180}"
+IDLE_NEW_TABLE_SECONDS="${IDLE_NEW_TABLE_SECONDS:-600}"   # 10p khong co van moi tren ban nay -> bo ban
+TABLE_DURATION_SECONDS="${TABLE_DURATION_SECONDS:-7200}"  # 120p moi ban, sau do tao ban moi
 
 adb wait-for-device || { echo "ERROR: device not reachable"; exit 1; }
 adb root >/dev/null 2>&1 || true
@@ -118,7 +119,7 @@ while [ $SECONDS -lt $DEADLINE ]; do
 
   if has 'GAMEOVER'; then
     games=$((games+1))
-    log "van #$games ket thuc (ban #$tables) -> tao ban luon"
+    log "van #$games ket thuc (ban #$tables) -> cho van tiep theo tren cung ban"
     sleep 3
     shot "artifacts/end_${games}.png"
     c=$(python3 scripts/ui_find.py dialog_cancel "artifacts/end_${games}.png" 2>/dev/null)
@@ -126,7 +127,7 @@ while [ $SECONDS -lt $DEADLINE ]; do
     adb shell input keyevent 4 >/dev/null 2>&1   # dong dialog phu
     sleep 3
     adb logcat -c >/dev/null 2>&1 || true
-    at_table=0        # buoc tao ban moi ngay lan lap ke tiep
+    # tiep tuc cho tren cung ban, KHONG tao ban moi ngay
     last_match_at=$SECONDS
     reconnect_count=0
     continue
@@ -147,6 +148,15 @@ while [ $SECONDS -lt $DEADLINE ]; do
     at_table=0; last_match_at=$SECONDS; continue
   fi
   reconnect_count=0
+
+  # da cho 120p tren ban nay -> tao ban moi
+  if [ $((SECONDS - last_match_at)) -gt "$TABLE_DURATION_SECONDS" ]; then
+    log "da cho $TABLE_DURATION_SECONDS s tren ban #$tables -> tao ban moi"
+    shot "artifacts/table_timeout_${tables}.png"
+    tap 110 120; sleep 4   # back arrow ra zone
+    at_table=0; last_match_at=$SECONDS
+    continue
+  fi
 
   # khong co ai qua IDLE -> bo ban, tao ban moi
   if [ $((SECONDS - last_match_at)) -gt "$IDLE_NEW_TABLE_SECONDS" ]; then
