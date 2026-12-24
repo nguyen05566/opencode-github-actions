@@ -103,18 +103,48 @@ adb exec-out screencap -p > artifacts/04_lobby.png
 adb shell input tap 531 1594
 sleep 8
 adb exec-out screencap -p > artifacts/05_caro.png
-# Quick play in Caro zone
-adb shell input tap 796 515
-sleep 10
+# Quick play in Caro zone, retrying if the table is locked or an invite appears
+game_started() {
+  adb logcat -d -v time 2>/dev/null | grep -qE 'EmbryoX86.*setBoard enter|AUTOBOT.*computed pos'
+}
+
+started=0
+for attempt in 1 2 3 4 5; do
+  if game_started; then started=1; break; fi
+  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
+  ok_green=$(python3 scripts/screen_px.py /tmp/screen.raw 539 1352 2>/dev/null || echo 0)
+  if [ "$ok_green" = "1" ]; then
+    echo "attempt $attempt: message dialog visible, tapping OK"
+    adb shell input tap 539 1352
+    sleep 2
+  fi
+  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
+  play_green=$(python3 scripts/screen_px.py /tmp/screen.raw 250 1534 2>/dev/null || echo 0)
+  if [ "$play_green" = "1" ]; then
+    echo "attempt $attempt: match invite visible, tapping Play"
+    adb shell input tap 250 1534
+    sleep 5
+    if game_started; then started=1; break; fi
+  fi
+  echo "attempt $attempt: tapping Quick play"
+  adb shell input tap 796 515
+  for i in 1 2 3 4 5 6 7 8; do
+    sleep 2
+    if game_started; then started=1; break; fi
+  done
+  adb exec-out screencap -p > "artifacts/06_quickplay_attempt${attempt}.png"
+  if [ "$started" = "1" ]; then break; fi
+done
+echo "game_started=$started"
 adb exec-out screencap -p > artifacts/06_quickplay.png
-sleep 12
-adb exec-out screencap -p > artifacts/07_play20.png
+sleep 10
+adb exec-out screencap -p > artifacts/07_play10.png
 sleep 20
-adb exec-out screencap -p > artifacts/08_play40.png
+adb exec-out screencap -p > artifacts/08_play30.png
 sleep 20
-adb exec-out screencap -p > artifacts/09_play60.png
+adb exec-out screencap -p > artifacts/09_play50.png
 sleep 20
-adb exec-out screencap -p > artifacts/10_play80.png
+adb exec-out screencap -p > artifacts/10_play70.png
 adb logcat -d -v time > artifacts/logcat_lobby.txt 2>&1 || true
 adb shell dumpsys activity activities > artifacts/activities_after.txt 2>&1 || true
 adb shell dmesg > artifacts/dmesg.txt 2>&1 || true
