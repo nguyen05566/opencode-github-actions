@@ -15,6 +15,7 @@ adb wait-for-device || { echo "ERROR: device lost after adb root"; exit 1; }
 { echo "release=$(adb shell getprop ro.build.version.release | tr -d '\r')"
   adb shell wm size; adb shell wm density; } > artifacts/device_info.txt 2>&1
 
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
@@ -35,6 +36,16 @@ shot() { adb exec-out screencap -p > "$1"; }
 hide_ime() { adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; }
 tap() { adb shell input tap "$1" "$2"; }
 
+# Tat overlay he thong "Viewing full screen / GOT IT" neu co
+dismiss_overlay() {
+  local png="$1"
+  if python3 scripts/has_overlay.py "$png" 2>/dev/null; then
+    echo "co overlay he thong -> bam GOT IT"
+    tap 760 465; sleep 2
+    python3 scripts/has_overlay.py "$png" >/dev/null 2>&1 && { tap 760 465; sleep 2; }
+  fi
+}
+
 type_slow() { local s="$1" d="$2" i c; for ((i=0;i<${#s};i++)); do c="${s:$i:1}"; adb shell input text "$c"; sleep "$d"; done; }
 
 zone_of_caro() { python3 scripts/ui_find.py caro "$1" 2>/dev/null; }
@@ -42,6 +53,7 @@ zone_of_caro() { python3 scripts/ui_find.py caro "$1" 2>/dev/null; }
 do_login() {
   local n="$1" coords ux uy px py lx ly typed
   shot "artifacts/login_$n.png"
+  dismiss_overlay "artifacts/login_$n.png"; shot "artifacts/login_$n.png"
   coords=$(python3 scripts/ui_find.py login "artifacts/login_$n.png" 2>/dev/null)
   if [ -z "$coords" ] || [ "$coords" = "ERR" ]; then echo "khong thay form login (co the da dang nhap)"; return 2; fi
   set -- $coords; ux=$1; uy=$2; px=$3; py=$4; lx=$5; ly=$6
@@ -77,6 +89,7 @@ for a in 1 2 3; do
 done
 if [ "$logged" = "0" ]; then echo "ERROR: login failed"; exit 1; fi
 shot artifacts/02_lobby.png
+dismiss_overlay artifacts/02_lobby.png; shot artifacts/02_lobby.png
 
 echo "== open Caro zone =="
 adb logcat -c >/dev/null 2>&1 || true
