@@ -103,7 +103,14 @@ adb exec-out screencap -p > artifacts/04_lobby.png
 adb shell input tap 531 1594
 sleep 8
 adb exec-out screencap -p > artifacts/05_caro.png
+# Quick play in Caro zone
+adb shell input tap 796 515
+sleep 10
+adb exec-out screencap -p > artifacts/06_quickplay.png
+sleep 15
+adb exec-out screencap -p > artifacts/07_quickplay_wait.png
 adb logcat -d -v time > artifacts/logcat_lobby.txt 2>&1 || true
+adb shell dumpsys activity activities > artifacts/activities_after.txt 2>&1 || true
 {
   echo "-- logcat EmbryoX86/AUTOBOT/AutoPlay --"
   adb logcat -d -v time | grep -E 'EmbryoX86|AUTOBOT|AutoPlay|nativeInit|nativeMove|libgomoku|SIGSYS|seccomp' | tail -200
