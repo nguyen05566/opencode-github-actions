@@ -66,8 +66,8 @@ dismiss_overlay artifacts/zone.png
 
 # --- tao ban: do nut "Create table" va bam ---
 create_table() {
-  local n="$1" i cz
-  for i in 1 2 3 4 5 6; do
+  local n="$1" i cz caro
+  for i in 1 2 3 4 5 6 7 8; do
     shot artifacts/create_try${n}_$i.png
     cz=$(python3 scripts/ui_find.py zone_create artifacts/create_try${n}_$i.png 2>/dev/null)
     if [ -n "$cz" ] && [ "$cz" != "ERR" ]; then
@@ -76,10 +76,16 @@ create_table() {
       tap "$1" "$2"; sleep 6
       return 0
     fi
-    # chua o zone -> bam back arrow goc tren trai / BACK
-    log "  chua thay nut Create table (i=$i) -> back"
-    tap 110 120; sleep 2
-    adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
+    caro=$(python3 scripts/ui_find.py caro artifacts/create_try${n}_$i.png 2>/dev/null)
+    if [ -n "$caro" ] && [ "$caro" != "ERR" ]; then
+      set -- $caro
+      log "  dang o lobby -> bam Caro ($1,$2)"
+      tap "$1" "$2"; sleep 10
+      continue
+    fi
+    # dang o ban cho / man khac -> bam back arrow 1 lan
+    log "  chua thay zone (i=$i) -> back arrow"
+    tap 110 120; sleep 4
   done
   return 1
 }
@@ -106,8 +112,12 @@ while [ $SECONDS -lt $DEADLINE ]; do
   if [ "$in_table" = "0" ]; then
     tables=$((tables+1))
     if ! create_table "$tables"; then
-      log "khong tao duoc ban #$tables -> ve lobby thu lai"
-      adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
+      log "khong tao duoc ban #$tables -> kiem tra app con song?"
+      if [ -z "$(adb shell pidof net.vh2017 2>/dev/null | tr -d '\r')" ]; then
+        log "app da tat -> khoi dong lai"
+        adb shell am start -n net.vh2017/com.ftl.game.android.AndroidLauncher >/dev/null 2>&1 || true
+        sleep 25
+      fi
       shot artifacts/fail_create.png
       sleep 10
       continue
@@ -138,6 +148,7 @@ while [ $SECONDS -lt $DEADLINE ]; do
   done
   if [ "$ge" = "0" ]; then
     log "van khong ket thuc trong 8 phut -> tao ban moi"
+    shot "artifacts/stuck_${tables}.png"
     in_table=0
     adb logcat -c >/dev/null 2>&1 || true
     continue
