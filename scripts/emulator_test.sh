@@ -24,11 +24,6 @@ adb shell settings put system screen_off_timeout 2147483647 || true
 adb shell svc power stayon true || true
 sleep 10
 
-# Tat IME de ban phim ao khong che/lam lech layout khi nhap tai khoan
-for ime in $(adb shell ime list -s 2>/dev/null | tr -d '\r'); do
-  adb shell ime disable "$ime" >/dev/null 2>&1 || true
-done
-
 echo "== install =="
 adb install -r -t apk/gamevh-x86_64.apk > artifacts/install.log 2>&1
 rc=$?; cat artifacts/install.log
@@ -38,6 +33,8 @@ echo "== launch =="
 adb shell am start -W -n net.vh2017/com.ftl.game.android.AndroidLauncher > artifacts/start.log 2>&1 || true
 sleep 25
 adb exec-out screencap -p > artifacts/01_login.png
+
+type_slow() { local str="$1" d="$2" i c; for ((i=0;i<${#str};i++)); do c="${str:$i:1}"; adb shell input text "$c"; sleep "$d"; done; }
 
 hide_ime() { adb shell input keyevent 111 >/dev/null 2>&1 || true; sleep 1; }
 
@@ -58,15 +55,11 @@ do_login() {
   adb exec-out screencap -p > "artifacts/login_try_${1}_a.png"
   on_login_screen || { echo "login ok (remembered)"; return 0; }
 
-  # 2) Nhap tay: tap field -> go ca chuoi -> an IME -> next
-  adb shell input tap 500 795; sleep 2
-  for i in $(seq 1 16); do adb shell input keyevent 67; done
-  adb shell input text "$GVH_USER_VAL"; sleep 2
-  hide_ime
-  adb shell input tap 500 948; sleep 2
-  for i in $(seq 1 16); do adb shell input keyevent 67; done
-  adb shell input text "$GVH_PASS_VAL"; sleep 2
-  hide_ime
+  # 2) Nhap tay: tap field -> go cham tung ky tu (giong lan login thanh cong)
+  adb shell input tap 500 795; sleep 3
+  type_slow "$GVH_USER_VAL" 0.5; sleep 2
+  adb shell input tap 500 948; sleep 3
+  type_slow "$GVH_PASS_VAL" 0.45; sleep 2
   adb exec-out screencap -p > "artifacts/login_typed_$1.png"
   adb logcat -c >/dev/null 2>&1 || true
   adb shell input tap 500 1190; sleep 18
