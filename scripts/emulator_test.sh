@@ -103,39 +103,115 @@ adb exec-out screencap -p > artifacts/04_lobby.png
 adb shell input tap 531 1594
 sleep 8
 adb exec-out screencap -p > artifacts/05_caro.png
-# Quick play in Caro zone, retrying if the table is locked or an invite appears
-game_started() {
-  adb logcat -d -v time 2>/dev/null | grep -qE 'EmbryoX86.*setBoard enter|AUTOBOT.*computed pos'
+# Matchmaking in Caro zone: wait for invites in lobby, retry Quick play, leave empty tables
+match_started() {
+  adb logcat -d -v time 2>/dev/null | grep -q 'RECV START_MATCH'
+}
+engine_seen() {
+  adb logcat -d -v time 2>/dev/null | grep -qE 'EmbryoX86.*(setBoard enter|nativeInit)'
+}
+screen_state() {
+  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
+  python3 scripts/screen_state.py /tmp/screen.raw 2>/dev/null || echo 'ok=0 invite=0 board=0'
+}
+log_mm() {
+  echo "$(date -u +%H:%M:%S) $*" | tee -a artifacts/matchmaking.log
 }
 
+: > artifacts/matchmaking.log
 started=0
-for attempt in 1 2 3 4 5; do
-  if game_started; then started=1; break; fi
-  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
-  ok_green=$(python3 scripts/screen_px.py /tmp/screen.raw 539 1352 2>/dev/null || echo 0)
-  if [ "$ok_green" = "1" ]; then
-    echo "attempt $attempt: message dialog visible, tapping OK"
-    adb shell input tap 539 1352
+lobby_waits=0
+iter=0
+deadline=$((SECONDS + 500))
+while [ $SECONDS -lt $deadline ] && [ $started = 0 ]; do
+  iter=$((iter+1))
+  if match_started; then started=1; break; fi
+  st=$(screen_state)
+  log_mm "iter=$iter state=$st"
+  case "$st" in
+    *ok=1*)
+      log_mm "message dialog, tap OK"
+      adb shell input tap 539 1352
+      sleep 2
+      continue
+      ;;
+    *invite=1*)
+      log_mm "invite popup, tap Play"
+      adb shell input tap 250 1534
+      sleep 3
+      for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        if match_started; then started=1; break; fi
+        sleep 2
+      done
+      if [ "$started" = "1" ]; then break; fi
+      st2=$(screen_state)
+      log_mm "after Play state=$st2"
+      case "$st2" in
+        *ok=1*) adb shell input tap 539 1352; sleep 2 ;;
+      esac
+      continue
+      ;;
+    *board=1*)
+      log_mm "at table, wait up to 30s for opponent"
+      for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        if match_started; then started=1; break; fi
+        sleep 2
+        st2=$(screen_state)
+        case "$st2" in
+          *ok=1*|*invite=1*) break ;;
+        esac
+      done
+      if [ "$started" = "1" ]; then break; fi
+      st2=$(screen_state)
+      if [ "$st2" = "$st" ]; then
+        log_mm "no opponent, tap back to leave table"
+        adb shell input tap 65 184
+        sleep 3
+        st3=$(screen_state)
+        log_mm "after leave state=$st3"
+        adb exec-out screencap -p > "artifacts/mm_leave_${iter}.png"
+        case "$st3" in
+          *ok=1*) adb shell input tap 539 1352; sleep 2 ;;
+        esac
+      else
+        log_mm "table state changed: $st2"
+      fi
+      continue
+      ;;
+  esac
+  lobby_waits=$((lobby_waits+1))
+  wait_s=40
+  if [ "$lobby_waits" = "1" ]; then wait_s=110; fi
+  log_mm "in lobby, wait ${wait_s}s for invite"
+  waited=0
+  changed=0
+  while [ "$waited" -lt "$wait_s" ]; do
     sleep 2
-  fi
-  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
-  play_green=$(python3 scripts/screen_px.py /tmp/screen.raw 250 1534 2>/dev/null || echo 0)
-  if [ "$play_green" = "1" ]; then
-    echo "attempt $attempt: match invite visible, tapping Play"
-    adb shell input tap 250 1534
-    sleep 5
-    if game_started; then started=1; break; fi
-  fi
-  echo "attempt $attempt: tapping Quick play"
-  adb shell input tap 796 515
-  for i in 1 2 3 4 5 6 7 8; do
-    sleep 2
-    if game_started; then started=1; break; fi
+    waited=$((waited+2))
+    if match_started; then started=1; changed=1; break; fi
+    st2=$(screen_state)
+    case "$st2" in
+      *board=1*|*invite=1*|*ok=1*)
+        log_mm "lobby wait saw state=$st2"
+        changed=1
+        break
+        ;;
+    esac
   done
-  adb exec-out screencap -p > "artifacts/06_quickplay_attempt${attempt}.png"
   if [ "$started" = "1" ]; then break; fi
+  if [ "$changed" = "1" ]; then continue; fi
+  log_mm "no invite after ${wait_s}s, tap Quick play"
+  adb shell input tap 796 515
+  sleep 4
+  adb exec-out screencap -p > "artifacts/mm_attempt${iter}.png"
 done
-echo "game_started=$started"
+log_mm "game_started=$started after $iter iters"
+if [ "$started" = "1" ]; then
+  for i in 1 2 3 4 5 6 7 8; do
+    if engine_seen; then break; fi
+    sleep 2
+  done
+fi
 adb exec-out screencap -p > artifacts/06_quickplay.png
 sleep 10
 adb exec-out screencap -p > artifacts/07_play10.png
