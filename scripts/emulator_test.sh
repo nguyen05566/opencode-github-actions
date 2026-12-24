@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Emulator test: APK da patch showCreationForm -> tu tao ban betId=7 (4000 xu)
-# Script chi lam 3 viec: login -> vao zone Caro -> bam "Tao ban" (APK tu tao 4000)
+# Emulator test cho APK da patch: showCreationForm -> tu tao ban betId=7 (4000 xu)
+# Toa do UI duoc do tu screenshot (scripts/ui_find.py), khong hardcode.
 set -uo pipefail
 mkdir -p artifacts
 echo "== emulator_test start $(date -u) =="
 
 GVH_USER_VAL="${GVH_EMU_USER:-${GVH_USER:-hoahoa}}"
 GVH_PASS_VAL="${GVH_EMU_PASS:-${GVH_PASS:-nhat123456}}"
-TAP_CREATE="${TAP_CREATE:-}"       # "x,y" nut Tao ban trong zone (set qua env/workflow input)
-TAP_ZONE="${TAP_ZONE:-531,1594}"   # tile Caro trong lobby
+TAP_CREATE="${TAP_CREATE:-}"     # "x,y": nut Tao ban trong zone (neu biet)
 
 adb wait-for-device || { echo "ERROR: device not reachable"; exit 1; }
 adb root >/dev/null 2>&1 || true
@@ -16,13 +15,12 @@ adb wait-for-device || { echo "ERROR: device lost after adb root"; exit 1; }
 { echo "release=$(adb shell getprop ro.build.version.release | tr -d '\r')"
   adb shell wm size; adb shell wm density; } > artifacts/device_info.txt 2>&1
 
-adb shell settings put secure immersive_mode_confirmations confirmed || true
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put system screen_off_timeout 2147483647 || true
 adb shell svc power stayon true || true
-sleep 10
+sleep 8
 
 echo "== install =="
 adb install -r -t apk/gamevh-x86_64.apk > artifacts/install.log 2>&1
@@ -32,95 +30,85 @@ if [ $rc -ne 0 ]; then echo "ERROR: install rc=$rc"; exit 1; fi
 echo "== launch =="
 adb shell am start -W -n net.vh2017/com.ftl.game.android.AndroidLauncher > artifacts/start.log 2>&1 || true
 sleep 25
-adb exec-out screencap -p > artifacts/01_login.png
 
-type_slow() { local str="$1" d="$2" i c; for ((i=0;i<${#str};i++)); do c="${str:$i:1}"; adb shell input text "$c"; sleep "$d"; done; }
-
+shot() { adb exec-out screencap -p > "$1"; }
 hide_ime() { adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; }
+tap() { adb shell input tap "$1" "$2"; }
 
-screen_state() {
-  adb exec-out screencap > /tmp/screen.raw 2>/dev/null || true
-  python3 scripts/screen_state.py /tmp/screen.raw 2>/dev/null || echo 'ok=0 invite=0 board=0 login=0'
-}
+type_slow() { local s="$1" d="$2" i c; for ((i=0;i<${#s};i++)); do c="${s:$i:1}"; adb shell input text "$c"; sleep "$d"; done; }
 
-on_login_screen() {
-  case "$(screen_state)" in *login=1*) return 0 ;; esac
-  return 1
-}
+zone_of_caro() { python3 scripts/ui_find.py caro "$1" 2>/dev/null; }
 
 do_login() {
-  echo "== login attempt $1 =="
-  # 1) Neu app da nho tai khoan (Remember me) thi chi can bam Login
-  adb shell input tap 540 1145; sleep 18
-  adb exec-out screencap -p > "artifacts/login_try_${1}_a.png"
-  on_login_screen || { echo "login ok (remembered)"; return 0; }
+  local n="$1" coords ux uy px py lx ly typed
+  shot "artifacts/login_$n.png"
+  coords=$(python3 scripts/ui_find.py login "artifacts/login_$n.png" 2>/dev/null)
+  if [ -z "$coords" ] || [ "$coords" = "ERR" ]; then echo "khong thay form login (co the da dang nhap)"; return 2; fi
+  set -- $coords; ux=$1; uy=$2; px=$3; py=$4; lx=$5; ly=$6
+  echo "login form: user=($ux,$uy) pass=($px,$py) login=($lx,$ly)"
 
-  # 2) Nhap tay: tap field -> go cham tung ky tu (giong lan login thanh cong)
-  adb shell input tap 540 750; sleep 3
-  type_slow "$GVH_USER_VAL" 0.5; sleep 1; hide_ime
-  adb shell input tap 540 985; sleep 3
-  type_slow "$GVH_PASS_VAL" 0.45; sleep 1; hide_ime
-  adb exec-out screencap -p > "artifacts/login_typed_$1.png"
-  adb logcat -c >/dev/null 2>&1 || true
-  adb shell input tap 540 1145; sleep 18
-  adb exec-out screencap -p > "artifacts/login_after_$1.png"
-  adb shell pidof net.vh2017 > artifacts/pid_after_$1.txt 2>&1 || true
-  adb logcat -b crash -d -v time > "artifacts/crash_$1.txt" 2>&1 || true
-  adb logcat -d -v time > "artifacts/logcat_after_$1.txt" 2>&1 || true
-  echo "pid=$(cat artifacts/pid_after_$1.txt | tr -d '\r')"
-  on_login_screen && { echo "still on login screen"; return 1; }
-  echo "login ok (typed)"
+  tap "$ux" "$uy"; sleep 3
+  for i in $(seq 1 18); do adb shell input keyevent 67; done
+  type_slow "$GVH_USER_VAL" 0.35; sleep 1; hide_ime
+  shot "artifacts/login_${n}_user.png"
+
+  tap "$px" "$py"; sleep 3
+  for i in $(seq 1 18); do adb shell input keyevent 67; done
+  type_slow "$GVH_PASS_VAL" 0.3; sleep 1; hide_ime
+  shot "artifacts/login_${n}_filled.png"
+
+  typed=$(python3 scripts/ui_find.py typed "artifacts/login_${n}_filled.png" 2>/dev/null)
+  echo "typed=$typed"
+
+  tap "$lx" "$ly"; sleep 18
+  shot "artifacts/login_${n}_after.png"
+  echo "pid=$(adb shell pidof net.vh2017 2>/dev/null | tr -d '\r')"
   return 0
 }
 
 echo "== login =="
 logged=0
 for a in 1 2 3; do
-  if ! on_login_screen; then logged=1; echo "already logged in"; break; fi
-  if do_login "$a"; then logged=1; break; fi
-  sleep 3
+  do_login "$a"; r=$?
+  if [ "$r" = "2" ]; then logged=1; echo "da dang nhap san"; break; fi
+  # login thanh cong neu khong con form login
+  if ! python3 scripts/ui_find.py login "artifacts/login_${a}_after.png" >/dev/null 2>&1; then logged=1; break; fi
+  echo "van o form login -> thu lai"
 done
-if [ "$logged" = "0" ]; then
-  echo "ERROR: login failed"
-  adb exec-out screencap -p > artifacts/error_login.png
-  exit 1
-fi
-adb exec-out screencap -p > artifacts/02_lobby.png
+if [ "$logged" = "0" ]; then echo "ERROR: login failed"; exit 1; fi
+shot artifacts/02_lobby.png
 
 echo "== open Caro zone =="
-adb logcat -c || true
-adb shell input tap ${TAP_ZONE/,/ }; sleep 8
-adb exec-out screencap -p > artifacts/03_caro_zone.png
+adb logcat -c >/dev/null 2>&1 || true
+CZ=$(zone_of_caro artifacts/02_lobby.png)
+if [ -z "$CZ" ] || [ "$CZ" = "ERR" ]; then echo "ERROR: khong thay tile Caro trong lobby"; exit 1; fi
+set -- $CZ; echo "tap Caro ($1,$2)"; tap "$1" "$2"; sleep 10
+shot artifacts/03_caro_zone.png
 
 if [ -z "$TAP_CREATE" ]; then
-  echo "TAP_CREATE chua set -> chi chup anh zone. Set TAP_CREATE=x,y de bam 'Tao ban'."
-  adb shell dumpsys activity activities > artifacts/activities.txt 2>&1 || true
+  echo "TAP_CREATE chua set -> chi chup zone roi dung"
   exit 2
 fi
 
-echo "== tap Tao ban at $TAP_CREATE (APK auto betId=7 = 4000 xu) =="
-for r in 1 2 3; do
-  adb shell input tap ${TAP_CREATE/,/ }; sleep 6
-  adb exec-out screencap -p > "artifacts/04_create_$r.png"
-  if adb logcat -d -v time 2>/dev/null | grep -q 'START_MATCH'; then break; fi
-done
+echo "== tap Tao ban ($TAP_CREATE) -> APK auto betId=7 (4000 xu) =="
+set -- ${TAP_CREATE/,/ }
+tap "$1" "$2"; sleep 8
+shot artifacts/04_after_create.png
 
-echo "== wait match =="
 started=0
-for i in $(seq 1 40); do
+for i in $(seq 1 60); do
   if adb logcat -d -v time 2>/dev/null | grep -q 'START_MATCH'; then started=1; break; fi
-  echo "$(date -u +%H:%M:%S) waiting start (i=$i)"
-  sleep 5
+  echo "$(date -u +%H:%M:%S) waiting START_MATCH ($i)"; sleep 5
 done
 echo "started=$started"
-adb exec-out screencap -p > artifacts/05_after_create.png
+shot artifacts/05_after_wait.png
 
 if [ "$started" = "1" ]; then
-  for i in $(seq 1 40); do
+  for i in $(seq 1 60); do
     sleep 10
     if adb logcat -d -v time 2>/dev/null | grep -qE 'GAMEOVER|GAME_OVER|GAME_END'; then break; fi
   done
-  adb exec-out screencap -p > artifacts/06_game_end.png
+  shot artifacts/06_game_end.png
 fi
 
 adb logcat -d -v time > artifacts/logcat.txt 2>&1 || true

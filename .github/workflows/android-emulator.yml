@@ -18,6 +18,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm || true
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Pillow for UI coordinate detection
+        run: pip install --quiet pillow
+
       - name: Run emulator test
         uses: reactivecircus/android-emulator-runner@v2
         with:

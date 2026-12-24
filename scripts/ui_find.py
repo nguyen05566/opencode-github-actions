@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Do toa do UI tu screenshot that (1080x2340), thay vi hardcode.
+
+Dung: ui_find.py <cmd> <png>
+  login    -> "user_x user_y pass_x pass_y login_x login_y"
+  typed    -> "user_has_text pass_has_text"  (0/1)
+  caro     -> "x y"  tile Caro trong lobby
+"""
+import sys
+from PIL import Image
+
+
+def orange(p):
+    r, g, b = p
+    return r > 170 and 50 < g < 160 and b < 120 and r - g > 60
+
+
+def gold(p):
+    r, g, b = p
+    return r > 190 and 150 < g < 235 and b < 165 and r - b > 70
+
+
+def groups(rows, gap=4):
+    segs, cur = [], []
+    for y in rows:
+        if cur and y - cur[-1] > gap:
+            segs.append((cur[0], cur[-1]))
+            cur = []
+        cur.append(y)
+    if cur:
+        segs.append((cur[0], cur[-1]))
+    return segs
+
+
+def find_login(im):
+    W, H = im.size
+    orows = [y for y in range(800, 1700)
+             if sum(1 for x in range(150, 950, 4) if orange(im.getpixel((x, y)))) > 100]
+    obands = groups(orows)
+    if not obands:
+        return None
+    btn = obands[0]
+    btn_y = (btn[0] + btn[1]) // 2
+    grows = [y for y in range(500, btn[0] - 10)
+             if sum(1 for x in range(200, 900, 4) if gold(im.getpixel((x, y)))) > 60]
+    gsegs = [s for s in groups(grows, 6) if s[1] - s[0] <= 8]
+    if len(gsegs) >= 4:
+        f1 = (gsegs[0][0], gsegs[1][1])
+        f2 = (gsegs[2][0], gsegs[3][1])
+    elif len(gsegs) >= 2:
+        f1 = (gsegs[0][0], gsegs[1][1])
+        f2 = (f1[0] + 243, f1[1] + 243)
+    else:
+        return None
+    return [(540, (f1[0] + f1[1]) // 2), (540, (f2[0] + f2[1]) // 2), (540, btn_y)]
+
+
+def has_text(im, box):
+    x0, y0, x1, y1 = box
+    tot = 0
+    for y in range(y0, y1, 2):
+        for x in range(x0, x1, 2):
+            r, g, b = im.getpixel((x, y))
+            if r > 150 and g > 150 and b > 130:   # chu vang nhat
+                tot += 1
+    return 1 if tot > 30 else 0
+
+
+def find_caro(im):
+    W, H = im.size
+    rows = [y for y in range(400, 2300)
+            if sum(1 for x in range(60, 1020, 3)
+                   if all(c > 200 for c in im.getpixel((x, y)))) > 8]
+    bands = [b for b in groups(rows, 12) if b[1] - b[0] <= 45]  # chi lay dai ten game
+    if len(bands) < 3:
+        return None
+    lab = bands[2]  # hang thu 3 (Caro nam o cot giua)
+    return (540, (lab[0] + lab[1]) // 2 + 20)
+
+
+def main():
+    if len(sys.argv) < 3:
+        print("usage: ui_find.py <login|typed|caro> <png>")
+        return 1
+    cmd, path = sys.argv[1], sys.argv[2]
+    im = Image.open(path).convert("RGB")
+    if cmd == "login":
+        r = find_login(im)
+        if not r:
+            print("ERR")
+            return 1
+        print(" ".join("%d %d" % xy for xy in r))
+        return 0
+    if cmd == "typed":
+        r = find_login(im)
+        if not r:
+            print("ERR")
+            return 1
+        (ux, uy), (px, py), _ = r
+        print("%d %d" % (has_text(im, (ux - 300, uy - 40, ux + 300, uy + 40)),
+                         has_text(im, (px - 300, py - 40, px + 300, py + 40))))
+        return 0
+    if cmd == "caro":
+        r = find_caro(im)
+        if not r:
+            print("ERR")
+            return 1
+        print("%d %d" % r)
+        return 0
+    print("unknown cmd")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
