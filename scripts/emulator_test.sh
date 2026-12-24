@@ -78,23 +78,23 @@ do_login() {
   return 0
 }
 
-echo "== login =="
-logged=0
-for a in 1 2 3; do
-  do_login "$a"; r=$?
-  if [ "$r" = "2" ]; then logged=1; echo "da dang nhap san"; break; fi
-  # login thanh cong neu khong con form login
-  if ! python3 scripts/ui_find.py login "artifacts/login_${a}_after.png" >/dev/null 2>&1; then logged=1; break; fi
-  echo "van o form login -> thu lai"
+echo "== cho auto-login (APK da nhung tai khoan + tu bam Login) =="
+lobby=0; CZ=""
+for i in $(seq 1 15); do
+  shot artifacts/now.png
+  dismiss_overlay artifacts/now.png; shot artifacts/now.png
+  if CZ=$(zone_of_caro artifacts/now.png); then lobby=1; echo "lobby OK (i=$i) caro=$CZ"; break; fi
+  echo "chua thay lobby (i=$i) $(date -u +%H:%M:%S)"; sleep 10
 done
-if [ "$logged" = "0" ]; then echo "ERROR: login failed"; exit 1; fi
+if [ "$lobby" = "0" ]; then
+  echo "ERROR: khong vao duoc lobby (auto-login that bai)"
+  cp artifacts/now.png artifacts/error_no_lobby.png
+  exit 1
+fi
 shot artifacts/02_lobby.png
-dismiss_overlay artifacts/02_lobby.png; shot artifacts/02_lobby.png
 
 echo "== open Caro zone =="
 adb logcat -c >/dev/null 2>&1 || true
-CZ=$(zone_of_caro artifacts/02_lobby.png)
-if [ -z "$CZ" ] || [ "$CZ" = "ERR" ]; then echo "ERROR: khong thay tile Caro trong lobby"; exit 1; fi
 set -- $CZ; echo "tap Caro ($1,$2)"; tap "$1" "$2"; sleep 10
 shot artifacts/03_caro_zone.png
 
