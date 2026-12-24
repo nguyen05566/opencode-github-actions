@@ -120,14 +120,15 @@ while [ $SECONDS -lt $DEADLINE ]; do
 
   if has 'GAMEOVER'; then
     games=$((games+1))
-    log "van #$games ket thuc (ban #$tables)"
+    log "van #$games ket thuc (ban #$tables) -> tao ban luon"
     sleep 3
     shot "artifacts/end_${games}.png"
     c=$(python3 scripts/ui_find.py dialog_cancel "artifacts/end_${games}.png" 2>/dev/null)
     if [ -n "$c" ] && [ "$c" != "ERR" ]; then set -- $c; tap "$1" "$2"; sleep 2; fi
     adb shell input keyevent 4 >/dev/null 2>&1   # dong dialog phu
-    sleep 4
+    sleep 3
     adb logcat -c >/dev/null 2>&1 || true
+    at_table=0        # buoc tao ban moi ngay lan lap ke tiep
     last_match_at=$SECONDS
     continue
   fi
