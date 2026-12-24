@@ -39,27 +39,31 @@ sleep 20
 adb exec-out screencap -p > artifacts/01_login.png
 
 echo "== login =="
+type_slow() {
+  local str="$1" delay="$2" i c
+  for ((i=0; i<${#str}; i++)); do
+    c="${str:$i:1}"
+    adb shell input text "$c"
+    sleep "$delay"
+  done
+}
 # Login name field
 adb shell input tap 500 795
 sleep 2
-adb shell input text 'hoahoa'
+type_slow 'hoahoa' 0.7
 sleep 2
 adb exec-out screencap -p > artifacts/02_typed_user.png
-adb shell input keyevent 4
-sleep 2
-# Password field
+# Password field (keyboard overlay does not shift layout)
 adb shell input tap 500 948
 sleep 2
-adb shell input text 'nhat123456'
+type_slow 'nhat123456' 0.6
 sleep 2
 adb exec-out screencap -p > artifacts/03_typed_pass.png
-adb shell input keyevent 4
-sleep 2
-adb exec-out screencap -p > artifacts/04_before_login_btn.png
 # Login button
 adb shell input tap 500 1190
 sleep 15
-adb exec-out screencap -p > artifacts/05_after_login.png
+adb exec-out screencap -p > artifacts/04_after_login.png
+sleep 1
 adb logcat -d -v time > artifacts/logcat_login.txt 2>&1 || true
 {
   echo "-- logcat EmbryoX86/AUTOBOT/AutoPlay --"
