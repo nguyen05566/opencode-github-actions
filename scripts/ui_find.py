@@ -103,47 +103,6 @@ def find_zone_create(im):
     return (sum(xs) // len(xs), min(ys) - 90)
 
 
-def find_reconnect(im):
-    """Dialog mat ket noi: nut xanh 'Reconnect' o giua man hinh."""
-    def green(p):
-        r, g, b = p
-        return g > 140 and g - r > 60 and g - b > 40
-    rows = [y for y in range(400, 1200)
-            if sum(1 for x in range(150, 950, 4) if green(im.getpixel((x, y)))) > 60]
-    if not rows:
-        return None
-    seg, cur = [], []
-    for y in rows:
-        if cur and y - cur[-1] > 8:
-            seg.append(cur)
-            cur = []
-        cur.append(y)
-    if cur:
-        seg.append(cur)
-    band = seg[0]
-    y = (band[0] + band[-1]) // 2
-    xs = [x for x in range(0, im.size[0]) if green(im.getpixel((x, y)))]
-    if not xs:
-        return None
-    return ((min(xs) + max(xs)) // 2, y)
-
-
-def find_dialog_cancel(im):
-    """Dialog ket qua van: nut do (Cancel) ben phai nut xanh (Share)."""
-    def red(p):
-        r, g, b = p
-        return r > 120 and r - g > 60 and r - b > 40
-    rows = [y for y in range(1000, 1800)
-            if sum(1 for x in range(100, 1000, 4) if red(im.getpixel((x, y)))) > 40]
-    if not rows:
-        return None
-    y = (rows[0] + rows[-1]) // 2
-    xs = [x for x in range(0, im.size[0]) if red(im.getpixel((x, y)))]
-    if not xs:
-        return None
-    return ((min(xs) + max(xs)) // 2, y)
-
-
 def main():
     if len(sys.argv) < 3:
         print("usage: ui_find.py <login|typed|caro> <png>")
@@ -165,20 +124,6 @@ def main():
         (ux, uy), (px, py), _ = r
         print("%d %d" % (has_text(im, (ux - 300, uy - 40, ux + 300, uy + 40)),
                          has_text(im, (px - 300, py - 40, px + 300, py + 40))))
-        return 0
-    if cmd == "reconnect":
-        r = find_reconnect(im)
-        if not r:
-            print("ERR")
-            return 1
-        print("%d %d" % r)
-        return 0
-    if cmd == "dialog_cancel":
-        r = find_dialog_cancel(im)
-        if not r:
-            print("ERR")
-            return 1
-        print("%d %d" % r)
         return 0
     if cmd == "zone_create":
         r = find_zone_create(im)

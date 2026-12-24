@@ -6,20 +6,10 @@ on:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Cache Android SDK (system image + build tools)
-        uses: actions/cache@v4
-        with:
-          path: |
-            /usr/local/lib/android/sdk/system-images
-            /usr/local/lib/android/sdk/platforms
-            /usr/local/lib/android/sdk/build-tools
-            ~/.android/avd
-          key: sdk-api34-x86_64-pixel5-v1
 
       - name: Enable KVM
         run: |
@@ -43,7 +33,7 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_5
-          force-avd-creation: false
+          force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-snapshot -accel on -memory 4096
           cores: 4
