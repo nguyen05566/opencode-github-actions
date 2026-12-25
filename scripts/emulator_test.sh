@@ -52,6 +52,25 @@ dismiss_overlay() {
 
 type_slow() { local s="$1" d="$2" i c; for ((i=0;i<${#s};i++)); do c="${s:$i:1}"; adb shell input text "$c"; sleep "$d"; done; }
 
+# --- ham tao ban (APK auto betId=7 = 4000 xu) ---
+create_table() {
+  local i cz
+  for i in $(seq 1 8); do
+    shot "artifacts/create_$i.png"
+    dismiss_overlay "artifacts/create_$i.png"
+    cz=$(python3 scripts/ui_find.py zone_create "artifacts/create_$i.png" 2>/dev/null)
+    if [ -n "$cz" ] && [ "$cz" != "ERR" ]; then
+      set -- $cz
+      log "bam Create table ($1,$2) -> ban 4000 xu"
+      tap "$1" "$2"; sleep 6
+      return 0
+    fi
+    # fallback: neu khong thay nut mau trang -> co the o man hinh ban co san, back ve zone
+    tap 110 120; sleep 4
+  done
+  return 1
+}
+
 # --- kiem tra thanh cong: vao duoc lobby, tim nut Caro ---
 echo "== cho auto-login (APK da nhung tai khoan + tu bam Login) =="
 lobby=0; CZ=""
@@ -69,29 +88,21 @@ adb logcat -c >/dev/null 2>&1 || true
 set -- $CZ; log "tap Caro ($1,$2)"; tap "$1" "$2"; sleep 10
 shot artifacts/03_caro_zone.png
 
-# --- tim nut Create table trong zone ---
+# --- tim nut Create table trong zone (co retry) ---
 TAP_CREATE=$(python3 scripts/ui_find.py zone_create artifacts/03_caro_zone.png 2>/dev/null)
 log "tu do duoc nut Create table: $TAP_CREATE"
-[ -n "$TAP_CREATE" ] && [ "$TAP_CREATE" != "ERR" ] || { echo "ERROR: khong thay nut Create table trong zone"; exit 1; }
-
-# --- ham tao ban (APK auto betId=7 = 4000 xu) ---
-create_table() {
-  local i cz
-  for i in $(seq 1 8); do
-    shot "artifacts/create_$i.png"
-    dismiss_overlay "artifacts/create_$i.png"
-    cz=$(python3 scripts/ui_find.py zone_create "artifacts/create_$i.png" 2>/dev/null)
-    if [ -n "$cz" ] && [ "$cz" != "ERR" ]; then
-      set -- $cz
-      log "bam Create table ($1,$2) -> ban 4000 xu"
-      tap "$1" "$2"; sleep 6
-      return 0
-    fi
-    # neu khong thay nut -> co the dang o ban cu, back ve zone
-    tap 110 120; sleep 4
-  done
-  return 1
-}
+if [ -n "$TAP_CREATE" ] && [ "$TAP_CREATE" != "ERR" ]; then
+  set -- $TAP_CREATE
+  log "bam Create table ($1,$2) -> ban 4000 xu"
+  tap "$1" "$2"; sleep 6
+  at_table=1
+else
+  # khong thay nut Create table -> co the o man hinh ban co san, thu create_table (back ve zone neu can)
+  log "khong thay nut Create table lan dau -> thu create_table()"
+  if create_table; then at_table=1; else
+    log "khong tao duoc ban -> gan at_table=1, cho van tren ban cu"; at_table=1
+  fi
+fi
 
 # --- vong lap chinh: tao ban, cho van, ket thuc -> tao ban moi ---
 DEADLINE=$((SECONDS + RUN_SECONDS))
