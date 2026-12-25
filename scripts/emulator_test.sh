@@ -77,6 +77,10 @@ lobby=0; CZ=""
 for i in $(seq 1 15); do
   shot artifacts/now.png
   dismiss_overlay artifacts/now.png; shot artifacts/now.png
+  # neu van con form login (o user/pass + nut Login) thi chua vao duoc lobby
+  if python3 scripts/ui_find.py login artifacts/now.png >/dev/null 2>&1; then
+    echo "van o man login (i=$i) $(date -u +%H:%M:%S)"; sleep 10; continue
+  fi
   if CZ=$(python3 scripts/ui_find.py caro artifacts/now.png 2>/dev/null); then lobby=1; log "lobby OK (i=$i) caro=$CZ"; break; fi
   echo "chua thay lobby (i=$i) $(date -u +%H:%M:%S)"; sleep 10
 done
