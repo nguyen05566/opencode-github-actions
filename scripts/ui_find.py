@@ -104,26 +104,46 @@ def find_zone_create(im):
 
 
 def find_reconnect(im):
-    """Tim nut Reconnect (mau do) o giua man hinh -> tra toa do."""
-    def red(p):
+    """Tim dialog mat ket noi: nut xanh la (Reconnect) RONG, ngay tren nut xanh duong (Login).
+
+    Chi bao khi co CA HAI nut -> tranh nham quan co do/xanh tren ban co.
+    """
+    def green(p):
         r, g, b = p
-        return r > 160 and g < 110 and b < 110 and r - g > 60 and r - b > 60
-    rows = []
-    for y in range(800, 1600):
-        xs = [x for x in range(300, 780, 3) if red(im.getpixel((x, y)))]
-        if len(xs) > 8:
-            rows.append(y)
-    if not rows:
+        return g > 140 and g - r > 55 and g - b > 40
+
+    def blue(p):
+        r, g, b = p
+        return b > 140 and b - r > 60 and b - g > 40
+
+    def wide_band(pred, y_from, y_to, x_from, x_to, min_run=120):
+        best = None
+        for y in range(y_from, y_to, 4):
+            run = 0
+            run_start = 0
+            for x in range(x_from, x_to, 2):
+                if pred(im.getpixel((x, y))):
+                    if run == 0:
+                        run_start = x
+                    run += 1
+                    if run * 2 >= min_run:
+                        best = (run_start, x, y)
+                        break
+                else:
+                    run = 0
+            if best:
+                return best
         return None
-    segs = groups(rows, 6)
-    band = segs[0]
-    cy = (band[0] + band[1]) // 2
-    # tim x trung tam cua band
-    xs = [x for x in range(300, 780, 2) if red(im.getpixel((x, cy)))]
-    if not xs:
+
+    g = wide_band(green, 900, 1450, 300, 800, 130)
+    if not g:
         return None
-    cx = sum(xs) // len(xs)
-    return (cx, cy)
+    gx0, gx1, gy = g
+    # nut Login xanh duong phai nam ngay duoi nut Reconnect (trong ~250px)
+    b = wide_band(blue, gy + 20, min(gy + 260, 1900), 300, 800, 110)
+    if not b:
+        return None
+    return ((gx0 + gx1) // 2, gy)
 
 
 def main():

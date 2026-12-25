@@ -65,7 +65,16 @@ create_table() {
       tap "$1" "$2"; sleep 6
       return 0
     fi
-    # fallback: neu khong thay nut mau trang -> co the o man hinh ban co san, back ve zone
+    # Neu dang o lobby (thay tile Caro) -> mo lai zone Caro
+    local caro
+    caro=$(python3 scripts/ui_find.py caro "artifacts/create_$i.png" 2>/dev/null)
+    if [ -n "$caro" ] && [ "$caro" != "ERR" ]; then
+      set -- $caro
+      log "dang o lobby -> mo Caro ($1,$2)"
+      tap "$1" "$2"; sleep 8
+      continue
+    fi
+    # nguoc lai: back arrow ra zone
     tap 110 120; sleep 4
   done
   return 1
@@ -110,7 +119,9 @@ fi
 
 # --- vong lap chinh: tao ban, cho van, ket thuc -> tao ban moi ---
 DEADLINE=$((SECONDS + RUN_SECONDS))
-games=0; tables=0; at_table=0; last_match_at=0; reconnect_count=0
+games=0; tables=0; last_match_at=0; reconnect_count=0
+# GIU at_table tu khoi tao ban o tren (khong reset ve 0)
+[ -z "${at_table:-}" ] && at_table=0
 adb logcat -c >/dev/null 2>&1 || true
 
 while [ $SECONDS -lt $DEADLINE ]; do
